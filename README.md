@@ -84,3 +84,10 @@ PostgreSQL (Persistent source of truth)
 - **Latency (`http_req_duration`):** `avg=518.89ms`, `med=75.59ms`, `p(95)=237.33ms`, `max=1m0s`
 - **Error Rate:** 0.65% failed (84 request timeouts), 126 responses exceeded 500ms, 100 interrupted iterations
 - **Observation:** Bottleneck surfaced around ~100+ VUs—unconstrained concurrent DB queries saturate the API/PostgreSQL connection pool, causing request timeouts (`max=1m0s`) and a ~78x jump in average latency (`6.6ms` → `518.89ms`).
+
+### Post-Optimization (Redis Cache-Aside — 200 VUs, No `sleep`)
+- **Action Taken:** Implemented Redis cache-aside in `app/main.py` (`GET /orders/{order_id}`) with a 30-second TTL and graceful fallback to PostgreSQL.
+- **Throughput:** 452.34 req/s (27,143 requests over 1m0s) — **~3.2x higher**
+- **Latency (`http_req_duration`):** `avg=240.17ms` (-53.7%), `med=95.91ms`, `p(95)=970.65ms`, `max=1.13s`
+- **Error Rate:** 0.00% failed (0 timeouts, 0 interrupted iterations)
+- **Observation:** Eliminated all database timeouts and more than tripled throughput. At 452 req/s, the bottleneck shifted from PostgreSQL to FastAPI worker concurrency.
