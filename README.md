@@ -71,3 +71,16 @@ PostgreSQL (Persistent source of truth)
 | Data persistence | PostgreSQL | Durability across restarts. Relational schema enforces data integrity. |
 
 ## Performance Results
+
+### Baseline (No Cache — 50 VUs, `sleep(0.5)`)
+- **Throughput:** 70.72 req/s (4,960 requests over 1m10s)
+- **Latency (`http_req_duration`):** `avg=6.6ms`, `p(95)=12.41ms`, `max=52.62ms`
+- **Error Rate:** 0.00% (9,920 / 9,920 checks passed)
+- **Observation:** No bottleneck surfaced at ~70 req/s; unconstrained local PostgreSQL handles simple primary-key lookups (`GET /orders/{order_id}`) easily.
+
+### Stress Test (No Cache — 200 VUs, No `sleep`)
+- **Action Taken:** Removed `sleep(0.5)` and ramped up to 200 VUs in `load-test.js` to push RPS higher and surface a real bottleneck.
+- **Throughput:** 141.91 req/s (12,758 requests over 1m30s)
+- **Latency (`http_req_duration`):** `avg=518.89ms`, `med=75.59ms`, `p(95)=237.33ms`, `max=1m0s`
+- **Error Rate:** 0.65% failed (84 request timeouts), 126 responses exceeded 500ms, 100 interrupted iterations
+- **Observation:** Bottleneck surfaced around ~100+ VUs—unconstrained concurrent DB queries saturate the API/PostgreSQL connection pool, causing request timeouts (`max=1m0s`) and a ~78x jump in average latency (`6.6ms` → `518.89ms`).
